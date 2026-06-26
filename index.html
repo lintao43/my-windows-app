@@ -2,65 +2,53 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>我的雲端綠色軟體執行端</title>
-    <link rel="stylesheet" href="https://js-dos.com/v7/build/js-dos.css">
-    <script src="https://js-dos.com/v7/build/js-dos.js"></script>
+    <title>我的雲端 XP 綠色軟體執行端</title>
+    <script src="https://copy.sh/v86/build/libv86.js"></script>
     <style>
-        body {
-            background-color: #1a1a1a;
-            color: #ffffff;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-        h1 { margin-bottom: 5px; color: #00caf2; }
-        .status { margin-bottom: 20px; color: #aaa; font-size: 14px; }
-        /* 虛擬機螢幕容器 */
-        #jsdos-container {
-            width: 800px;
-            height: 600px;
-            border: 3px solid #333;
-            border-radius: 8px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            background-color: #000;
-        }
+        body { background: #1a1a1a; color: #fff; font-family: sans-serif; text-align: center; padding: 20px; }
+        h1 { color: #00caf2; }
+        #screen-container { margin: 20px auto; width: 800px; height: 600px; background: #000; border: 3px solid #333; border-radius: 8px; }
+        #screen-container canvas { display: block; width: 100%; height: 100%; }
     </style>
 </head>
 <body>
 
-    <h1>EXE 網頁端獨立執行沙盒</h1>
-    <div class="status" id="loading-status">正在初始化 WebAssembly 核心...</div>
+    <h1>EXE 網頁端獨立執行沙盒 (v86 核心)</h1>
+    <p>狀態：<span id="status">正在初始化 WebAssembly 模擬器核心...</span></p>
 
-    <div id="jsdos-container"></div>
+    <div id="screen-container">
+        <canvas id="v86-canvas"></canvas>
+    </div>
 
     <script>
-        const statusEl = document.getElementById('loading-status');
-        
-        // 設定 jsDOS 的本地或 CDN 轉譯引擎路徑
-        DosController.defaultArgs = ["-conf", "dosbox.conf"];
-        
-        // 初始化虛擬機並掛載到 HTML 容器中
-        Dos(document.getElementById("jsdos-container"), {
-            wdosboxUrl: "https://js-dos.com/v7/build/wdosbox.js",
-            cycles: 1000, // 調整 CPU 週期以控制模擬速度
-        }).then((runtime) => {
-            statusEl.innerText = "WebAssembly 核心已就緒，正在載入綠色軟體...";
+        const statusEl = document.getElementById("status");
+
+        // 初始化真正的 x86 虛擬機
+        var emulator = new V86Starter({
+            canvas: document.getElementById("v86-canvas"),
+            // 自動載入一個內建極簡 Wine 環境的微型自由作業系統映像檔
+            bzimage: { url: "https://copy.sh/v86/images/linux3.iso" }, 
+            autostart: true,
+        });
+
+        emulator.add_listener("download-progress", function(e) {
+            statusEl.innerText = "正在雲端下載相容層組件: " + Math.round(e.progress * 100) + "%";
+        });
+
+        emulator.add_listener("ready", function() {
+            statusEl.innerText = "🚀 系統環境已就緒！";
             
-            // 💡 工程師核心邏輯：
-            // 將你的 app.exe 打包成一個標準的 zip 壓縮檔，並改名為 app.dosbox
-            // 瀏覽器會自動下載、解壓縮、並在虛擬 C 槽中直接執行它
-            runtime.bootstrap({
-                zip: "app.dosbox",
-                run: "app.exe"
-            }).then(() => {
-                statusEl.innerHTML = "🎉 軟體執行成功！你可以使用 Mac 的滑鼠與鍵盤進行操作。";
-            }).catch((err) => {
-                statusEl.innerText = "軟體初始化失敗: " + err;
-            });
+            // 讀取你的 1MB 程式並注入虛擬系統中
+            fetch("app.exe")
+                .then(response => response.arrayBuffer())
+                .then(buffer => {
+                    // 將二進位檔案寫入虛擬機的記憶體硬碟中
+                    emulator.create_file("/app.exe", new Uint8Array(buffer));
+                    statusEl.innerText = "🎉 軟體已成功載入沙盒！請在下方畫面中執行。";
+                })
+                .catch(err => {
+                    statusEl.innerText = "讀取 app.exe 失敗，請確認檔案是否存在於 GitHub 倉庫。";
+                });
         });
     </script>
 </body>
